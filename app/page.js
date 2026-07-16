@@ -1,65 +1,141 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from 'react';
+import CandidateReport from '../components/CandidateReport';
 
 export default function Home() {
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState(null);
+  const [error, setError] = useState(null);
+  const [status, setStatus] = useState(''); // e.g. "Parsing intent...", "Searching...", etc.
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+
+    setLoading(true);
+    setResults(null);
+    setError(null);
+    setStatus('Parsing natural language intent...');
+
+    try {
+      // Small artificial delays just for the UI to feel like an agent working
+      setTimeout(() => setStatus('Searching data sources for top candidates...'), 1000);
+      setTimeout(() => setStatus('Collecting and deeply evaluating candidate profiles...'), 3500);
+
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+
+      if (!res.ok) {
+        let errMsg = 'Failed to fetch candidates';
+        try {
+          const errData = await res.json();
+          if (errData.error) errMsg = errData.error;
+        } catch (e) {}
+        throw new Error(errMsg);
+      }
+
+      const data = await res.json();
+      setStatus('');
+      setResults(data);
+    } catch (err) {
+      setError(err.message);
+      setStatus('');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="container min-h-screen flex-col items-center" style={{ padding: '4rem 1.5rem', display: 'flex' }}>
+      {/* Header Section */}
+      <div style={{ textAlign: 'center', marginBottom: '3rem', width: '100%', maxWidth: '800px' }}>
+        <h1 style={{ fontSize: '3rem', marginBottom: '1rem', fontWeight: 800, letterSpacing: '-0.025em' }}>
+          TalentHunter AI
+        </h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '1.25rem', margin: 0 }}>
+          Describe the engineer you need. Our AI agent will discover, evaluate, and rank the best public profiles.
+        </p>
+      </div>
+      
+      {/* Search Bar */}
+      <form onSubmit={handleSearch} style={{ width: '100%', maxWidth: '800px', display: 'flex', gap: '0.5rem', marginBottom: '3rem' }}>
+        <input 
+          type="text" 
+          placeholder="e.g. Find senior React developers in Canada"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          disabled={loading}
+          style={{
+            flex: 1,
+            padding: '1.25rem 1.5rem',
+            fontSize: '1.125rem',
+            borderRadius: '12px',
+            border: '1px solid var(--border)',
+            outline: 'none',
+            boxShadow: '0 4px 12px -2px rgba(0,0,0,0.05)',
+            backgroundColor: 'var(--card-bg)',
+            color: 'var(--foreground)'
+          }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+        <button 
+          type="submit"
+          disabled={loading || !query.trim()}
+          style={{
+            padding: '0 2.5rem',
+            backgroundColor: 'var(--primary)',
+            color: 'white',
+            fontWeight: 600,
+            fontSize: '1.125rem',
+            borderRadius: '12px',
+            transition: 'background-color 0.2s',
+            opacity: (loading || !query.trim()) ? 0.7 : 1
+          }}
+        >
+          {loading ? 'Hunting...' : 'Search'}
+        </button>
+      </form>
+
+      {/* Loading / Status State */}
+      {loading && (
+        <div style={{ textAlign: 'center', marginBottom: '2rem', color: 'var(--primary)', fontWeight: 500 }}>
+          <div style={{ marginBottom: '1rem', fontSize: '1.5rem' }}>🤖</div>
+          <div>{status}</div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      {/* Error State */}
+      {error && (
+        <div style={{ color: 'var(--warning)', marginBottom: '2rem', padding: '1rem', backgroundColor: 'var(--card-bg)', borderRadius: '8px', border: '1px solid var(--warning)' }}>
+          {error}
         </div>
-      </main>
+      )}
+
+      {/* Results Section */}
+      {results && results.results && (
+        <div style={{ width: '100%', maxWidth: '800px' }}>
+          <div style={{ marginBottom: '2rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
+            <h3 style={{ margin: 0, fontSize: '1.25rem' }}>
+              Found {results.results.length} Candidates
+            </h3>
+            <p style={{ margin: '0.5rem 0 0 0', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+              Intent extracted: {results.intent.roles.join(', ')} • {results.intent.skills.join(', ')} • {results.intent.locations.join(', ')}
+            </p>
+          </div>
+
+          {results.results.length === 0 ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No candidates found matching this intent.</p>
+          ) : (
+            results.results.map((candidate, idx) => (
+              <CandidateReport key={candidate.sourceId || idx} candidate={candidate} />
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
